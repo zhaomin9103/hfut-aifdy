@@ -1,8 +1,19 @@
 <template>
   <div class="page-container">
-    <div class="card-compact">
-      <!-- 工具栏 -->
-      <div class="card-toolbar">
+    <crud-table
+      :data="tableData"
+      :loading="loading"
+      :total="pageInfo.total"
+      :page-size="pageInfo.size"
+      :current-page="pageInfo.page"
+      create-text="新增用户"
+      :show-edit="false"
+      :show-delete="false"
+      @create="openCreateDialog"
+      @size-change="handleSearch"
+      @current-change="handleSearch"
+    >
+      <template #search>
         <el-input
           v-model="searchText"
           placeholder="搜索用户名 / 姓名 / 工号"
@@ -12,63 +23,46 @@
           @keyup.enter="handleSearch"
           @clear="handleSearch"
         />
-        <div class="toolbar-actions">
-          <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-          <el-button type="primary" :icon="Plus" @click="openCreateDialog">新增用户</el-button>
-        </div>
-      </div>
+      </template>
 
-      <!-- 表格 -->
-      <el-table :data="tableData" style="width: 100%" v-loading="loading">
-        <el-table-column prop="username" label="用户名" min-width="160">
-          <template #default="{ row }">
-            <span class="mono">{{ row.username }}</span>
-            <el-tag v-if="row.isAdmin" type="warning" size="small" effect="plain" style="margin-left: 8px">
-              管理员
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="name" label="姓名" min-width="120">
-          <template #default="{ row }">
-            <span class="cell-name">{{ row.name }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="employeeId" label="工号" min-width="140">
-          <template #default="{ row }">
-            <span v-if="row.employeeId" class="mono">{{ row.employeeId }}</span>
-            <span v-else class="text-placeholder">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right" align="center">
-          <template #default="{ row }">
-            <template v-if="row.isAdmin">
-              <span class="text-placeholder">不可操作</span>
-            </template>
-            <template v-else>
-              <el-button link type="primary" @click="handleResetPassword(row)">重置密码</el-button>
-              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-            </template>
-          </template>
-        </el-table-column>
-      </el-table>
+      <template #actions>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+      </template>
 
-      <!-- 分页 -->
-      <div class="card-footer">
-        <div class="footer-info">共 {{ pageInfo.total }} 条 · 每页 {{ pageInfo.size }} 条</div>
-        <el-pagination
-          v-model:current-page="pageInfo.page"
-          v-model:page-size="pageInfo.size"
-          :total="pageInfo.total"
-          :page-sizes="[10, 20, 50]"
-          layout="prev, pager, next, sizes, jumper"
-          @size-change="loadData"
-          @current-change="loadData"
-        />
-      </div>
-    </div>
+      <el-table-column prop="username" label="用户名" min-width="160">
+        <template #default="{ row }">
+          <span class="mono">{{ row.username }}</span>
+          <el-tag v-if="row.isAdmin" type="warning" size="small" effect="plain" style="margin-left: 8px">
+            管理员
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="name" label="姓名" min-width="120">
+        <template #default="{ row }">
+          <span class="cell-name">{{ row.name }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="employeeId" label="工号" min-width="140">
+        <template #default="{ row }">
+          <span v-if="row.employeeId" class="mono">{{ row.employeeId }}</span>
+          <span v-else class="text-placeholder">—</span>
+        </template>
+      </el-table-column>
+
+      <!-- 自定义操作列 -->
+      <template #actions="{ row }">
+        <template v-if="row.isAdmin">
+          <span class="text-placeholder">不可操作</span>
+        </template>
+        <template v-else>
+          <el-button link type="primary" @click="handleResetPassword(row)">重置密码</el-button>
+          <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+        </template>
+      </template>
+    </crud-table>
 
     <!-- 新增用户弹窗 -->
-    <el-dialog v-model="createVisible" title="新增用户" width="480px" destroy-on-close>
+    <app-dialog v-model="createVisible" title="新增用户" width="480px">
       <el-form ref="createFormRef" :model="createForm" :rules="createRules" label-width="80px">
         <el-form-item label="姓名" prop="name">
           <el-input v-model="createForm.name" placeholder="请输入姓名" maxlength="20" show-word-limit />
@@ -92,14 +86,13 @@
         <el-button @click="createVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="submitCreate">确定</el-button>
       </template>
-    </el-dialog>
+    </app-dialog>
 
     <!-- 密码展示弹窗（新增成功 / 重置密码后） -->
-    <el-dialog
+    <app-dialog
       v-model="passwordVisible"
       :title="passwordDialog.title"
       width="440px"
-      destroy-on-close
     >
       <div class="password-result">
         <el-result icon="success" :title="passwordDialog.subtitle">
@@ -123,24 +116,36 @@
       <template #footer>
         <el-button type="primary" @click="passwordVisible = false">知道了</el-button>
       </template>
-    </el-dialog>
+    </app-dialog>
   </div>
 </template>
 
-<!-- SCRIPT_PLACEHOLDER -->
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Plus, CopyDocument } from '@element-plus/icons-vue'
+import { Search, CopyDocument } from '@element-plus/icons-vue'
 import { getUsers, createUser, resetUserPassword, deleteUser } from '../api/user'
+import { AppDialog } from '../components/base'
+import { CrudTable } from '../components/business'
+import { useCrudList } from '../composables'
 
 const DEFAULT_PASSWORD = 'hfut123456'
 
-// 列表状态
-const loading = ref(false)
+// CRUD 列表逻辑
+const {
+  loading,
+  tableData,
+  pageInfo,
+  loadData,
+  resetPage
+} = useCrudList({ getList: getUsers })
+
+// 搜索
 const searchText = ref('')
-const tableData = ref([])
-const pageInfo = reactive({ page: 1, size: 10, total: 0 })
+function handleSearch() {
+  resetPage()
+  loadData({ keyword: searchText.value.trim() || undefined })
+}
 
 // 新增用户弹窗
 const createVisible = ref(false)
@@ -163,30 +168,6 @@ const passwordDialog = reactive({
   password: ''
 })
 
-// ===== 列表 =====
-async function loadData() {
-  loading.value = true
-  try {
-    const res = await getUsers({
-      page: pageInfo.page,
-      size: pageInfo.size,
-      keyword: searchText.value.trim() || undefined
-    })
-    tableData.value = res.list
-    pageInfo.total = res.total
-  } catch (e) {
-    // 错误已由拦截器统一提示
-  } finally {
-    loading.value = false
-  }
-}
-
-function handleSearch() {
-  pageInfo.page = 1
-  loadData()
-}
-
-// ===== 新增用户 =====
 function openCreateDialog() {
   createForm.name = ''
   createForm.employeeId = ''
@@ -219,7 +200,7 @@ function submitCreate() {
   })
 }
 
-// ===== 重置密码 =====
+// 重置密码
 async function handleResetPassword(row) {
   try {
     await ElMessageBox.confirm(
@@ -236,11 +217,11 @@ async function handleResetPassword(row) {
       password: res.password
     })
   } catch (e) {
-    // 取消或接口错误（接口错误已由拦截器提示）
+    // 取消或接口错误
   }
 }
 
-// ===== 删除用户 =====
+// 删除用户
 async function handleDelete(row) {
   try {
     await ElMessageBox.confirm(
@@ -260,7 +241,7 @@ async function handleDelete(row) {
   }
 }
 
-// ===== 密码展示与复制 =====
+// 密码展示与复制
 function showPasswordDialog({ title, subtitle, username, password }) {
   passwordDialog.title = title
   passwordDialog.subtitle = subtitle
@@ -306,87 +287,47 @@ onMounted(() => loadData())
   gap: 22px;
 }
 
-.card-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--line);
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 20px;
-  border-top: 1px solid var(--line);
-}
-
-.footer-info {
-  font-size: 13px;
-  color: var(--ink-400);
-}
-
 .cell-name {
   font-weight: 600;
   color: var(--ink-900);
 }
 
-.mono {
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 13px;
-  color: var(--ink-700);
-}
-
 .text-placeholder {
-  color: var(--ink-300);
+  color: var(--text-muted);
   font-size: 13px;
 }
 
-/* 密码展示弹窗 */
-.password-result :deep(.el-result) {
-  padding: 12px 0 0;
+.password-result {
+  padding: 20px 0;
 }
 
 .password-box {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 8px;
-  min-width: 300px;
+  gap: 16px;
+  padding: 20px;
+  background: var(--surface-1);
+  border-radius: 8px;
+  border: 1px solid var(--line);
 }
 
 .password-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px;
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
 }
 
 .password-label {
-  font-size: 13px;
-  color: var(--ink-500);
-  width: 48px;
-  flex-shrink: 0;
-  text-align: left;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 50px;
 }
 
 .password-value {
   flex: 1;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  color: var(--ink-900);
-  letter-spacing: 0.5px;
+  color: var(--primary);
+  letter-spacing: 1px;
 }
 </style>
