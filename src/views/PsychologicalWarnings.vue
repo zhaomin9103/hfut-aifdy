@@ -48,7 +48,7 @@
             <div class="keywords-input-row">
               <el-input
                 v-model="newKeyword"
-                placeholder="请输入高危关键词,用于快路触发判断"
+                placeholder="请输入高危关键词,触发后调大模型分析"
                 maxlength="50"
                 clearable
                 @keyup.enter="addKeyword"
@@ -120,8 +120,8 @@
         </el-select>
 
         <el-select
-          v-model="filters.emailStatus"
-          placeholder="邮件状态"
+          v-model="filters.smsStatus"
+          placeholder="短信状态"
           clearable
           style="width: 140px"
           @change="loadData"
@@ -219,10 +219,10 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="邮件状态" min-width="120">
+        <el-table-column label="短信状态" min-width="120">
           <template #default="{ row }">
-            <el-tag :type="getEmailStatusType(row.emailSendStatus)" size="small">
-              {{ getEmailStatusText(row.emailSendStatus) }}
+            <el-tag :type="getSmsStatusType(row.smsSendStatus)" size="small">
+              {{ getSmsStatusText(row.smsSendStatus) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -270,17 +270,28 @@
     <!-- 详情弹窗 -->
     <el-dialog
       v-model="detailVisible"
-      title="心理风险预警详情"
       width="1000px"
       destroy-on-close
       :close-on-click-modal="false"
+      class="warning-detail-dialog"
     >
-      <div v-if="currentDetail" class="detail-container">
-        <!-- Tab 区 -->
-        <el-tabs v-model="detailTab" class="detail-tabs">
-          <!-- 概览：基本信息 + 学生信息 -->
-          <el-tab-pane label="概览" name="overview">
-            <el-card class="detail-card" shadow="never" style="margin-bottom: 16px">
+      <template #header>
+        <div class="custom-tabs">
+          <div
+            v-for="tab in detailTabs"
+            :key="tab.name"
+            :class="['custom-tab-item', { active: detailTab === tab.name }]"
+            @click="detailTab = tab.name"
+          >
+            {{ tab.label }}
+          </div>
+        </div>
+      </template>
+
+      <div v-if="currentDetail" class="detail-body">
+        <!-- 概览：基本信息 + 学生信息 -->
+        <div v-show="detailTab === 'overview'">
+          <el-card class="detail-card" shadow="never" style="margin-bottom: 16px">
               <template #header>
                 <div class="card-header">
                   <span>基本信息</span>
@@ -292,6 +303,7 @@
               <el-descriptions :column="2" border>
                 <el-descriptions-item label="预警ID">{{ currentDetail.id }}</el-descriptions-item>
                 <el-descriptions-item label="会话ID">{{ currentDetail.sessionId }}</el-descriptions-item>
+                <el-descriptions-item label="触发时间" :span="2">{{ currentDetail.triggerMessageTime }}</el-descriptions-item>
                 <el-descriptions-item label="研判时间" :span="2">{{ currentDetail.createdAt }}</el-descriptions-item>
                 <el-descriptions-item label="触发关键词" :span="2" v-if="currentDetail.triggerKeywords">
                   <el-tag
@@ -322,11 +334,11 @@
                 <el-descriptions-item label="对应辅导员">{{ currentDetail.counselorName }}</el-descriptions-item>
               </el-descriptions>
             </el-card>
-          </el-tab-pane>
+          </div>
 
-          <!-- 风险研判结果 -->
-          <el-tab-pane label="风险研判结果" name="result">
-            <div class="risk-result">
+        <!-- 风险研判结果 -->
+        <div v-show="detailTab === 'result'">
+          <div class="risk-result">
               <div class="result-item">
                 <div class="result-label">风险类型</div>
                 <div class="result-value">
@@ -374,11 +386,11 @@
                 </div>
               </div>
             </div>
-          </el-tab-pane>
+          </div>
 
-          <!-- 关键证据 -->
-          <el-tab-pane label="关键证据" name="evidence">
-            <el-timeline>
+        <!-- 关键证据 -->
+        <div v-show="detailTab === 'evidence'">
+          <el-timeline>
               <el-timeline-item
                 v-for="(item, idx) in evidenceDialogues"
                 :key="idx"
@@ -388,7 +400,6 @@
               >
                 <el-card class="evidence-card">
                   <div class="dialogue-meta">
-                    <el-tag size="small" type="info">轮次 #{{ item.turnIndex }}</el-tag>
                     <el-tag size="small" :type="item.role === 'student' ? 'warning' : 'primary'">
                       {{ item.role === 'student' ? '学生' : 'AI辅导员' }}
                     </el-tag>
@@ -405,11 +416,11 @@
               </el-timeline-item>
             </el-timeline>
             <el-empty v-if="evidenceDialogues.length === 0" description="暂无关键证据" :image-size="80" />
-          </el-tab-pane>
+          </div>
 
-          <!-- 对话记录 -->
-          <el-tab-pane label="对话记录" name="dialogue">
-            <el-timeline>
+        <!-- 对话记录 -->
+        <div v-show="detailTab === 'dialogue'">
+          <el-timeline>
               <el-timeline-item
                 v-for="(item, idx) in detailDialogues"
                 :key="idx"
@@ -418,7 +429,6 @@
               >
                 <el-card :class="['dialogue-card', { 'context-dialogue': item.isContext }]">
                   <div class="dialogue-meta">
-                    <el-tag size="small" type="info">轮次 #{{ item.turnIndex }}</el-tag>
                     <el-tag size="small" :type="item.role === 'student' ? 'warning' : 'primary'">
                       {{ item.role === 'student' ? '学生' : 'AI辅导员' }}
                     </el-tag>
@@ -432,47 +442,46 @@
               </el-timeline-item>
             </el-timeline>
             <el-empty v-if="detailDialogues.length === 0" description="暂无对话记录" :image-size="80" />
-          </el-tab-pane>
+          </div>
 
-          <!-- 邮件发送记录 -->
-          <el-tab-pane label="邮件发送记录" name="email">
-            <el-descriptions :column="2" border style="margin-bottom: 16px">
-              <el-descriptions-item label="邮件状态">
-                <el-tag :type="getEmailStatusType(currentDetail.emailSendStatus)" size="small">
-                  {{ getEmailStatusText(currentDetail.emailSendStatus) }}
+        <!-- 短信发送记录 -->
+        <div v-show="detailTab === 'sms'">
+          <el-descriptions :column="2" border style="margin-bottom: 16px">
+            <el-descriptions-item label="短信状态">
+              <el-tag :type="getSmsStatusType(currentDetail.smsSendStatus)" size="small">
+                {{ getSmsStatusText(currentDetail.smsSendStatus) }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="收件人">
+              {{ currentDetail.counselorName }} ({{ currentDetail.counselorPhone }})
+            </el-descriptions-item>
+            <el-descriptions-item label="发送决策">
+              {{ currentDetail.smsSendDecision }}
+            </el-descriptions-item>
+            <el-descriptions-item label="去重判定" v-if="currentDetail.dedupResult">
+              {{ currentDetail.dedupResult }}
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <el-table :data="smsLogs" size="small" border>
+            <el-table-column prop="attemptOrder" label="尝试次序" width="90" />
+            <el-table-column prop="sendTime" label="时间" width="180" />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 'success' ? 'success' : 'danger'" size="small">
+                  {{ row.status === 'success' ? '成功' : '失败' }}
                 </el-tag>
-              </el-descriptions-item>
-              <el-descriptions-item label="收件人">
-                {{ currentDetail.counselorName }} ({{ currentDetail.counselorEmail }})
-              </el-descriptions-item>
-              <el-descriptions-item label="发送决策">
-                {{ currentDetail.emailSendDecision }}
-              </el-descriptions-item>
-              <el-descriptions-item label="去重判定" v-if="currentDetail.dedupResult">
-                {{ currentDetail.dedupResult }}
-              </el-descriptions-item>
-            </el-descriptions>
-
-            <el-table :data="emailLogs" size="small" border>
-              <el-table-column prop="attemptOrder" label="尝试次序" width="90" />
-              <el-table-column prop="sendTime" label="时间" width="180" />
-              <el-table-column label="状态" width="100">
-                <template #default="{ row }">
-                  <el-tag :type="row.status === 'success' ? 'success' : 'danger'" size="small">
-                    {{ row.status === 'success' ? '成功' : '失败' }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column prop="failureReason" label="失败原因" min-width="200" show-overflow-tooltip />
-              <el-table-column prop="retryAfterSeconds" label="重试间隔" width="100">
-                <template #default="{ row }">
-                  {{ row.retryAfterSeconds ? row.retryAfterSeconds + 's' : '-' }}
-                </template>
-              </el-table-column>
-            </el-table>
-            <el-empty v-if="emailLogs.length === 0" description="暂无邮件发送记录" :image-size="80" />
-          </el-tab-pane>
-        </el-tabs>
+              </template>
+            </el-table-column>
+            <el-table-column prop="failureReason" label="失败原因" min-width="200" show-overflow-tooltip />
+            <el-table-column prop="retryAfterSeconds" label="重试间隔" width="100">
+              <template #default="{ row }">
+                {{ row.retryAfterSeconds ? row.retryAfterSeconds + 's' : '-' }}
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-empty v-if="smsLogs.length === 0" description="暂无短信发送记录" :image-size="80" />
+        </div>
       </div>
     </el-dialog>
   </div>
@@ -494,7 +503,7 @@ import {
   getWarnings,
   getWarningDetail,
   getWarningDialogues,
-  getEmailLogs,
+  getSmsLogs,
   getWarningStats,
   batchMarkHandled,
   exportWarnings
@@ -551,7 +560,7 @@ const statCards = computed(() => [
 const filters = reactive({
   riskLevel: '',
   riskTypes: [],
-  emailStatus: '',
+  smsStatus: '',
   studentSearch: '',
   startTime: '',
   endTime: ''
@@ -562,7 +571,16 @@ const detailVisible = ref(false)
 const detailTab = ref('overview')
 const currentDetail = ref(null)
 const detailDialogues = ref([])
-const emailLogs = ref([])
+const smsLogs = ref([])
+
+// Tab 配置
+const detailTabs = [
+  { name: 'overview', label: '概览' },
+  { name: 'result', label: '风险研判结果' },
+  { name: 'evidence', label: '关键证据' },
+  { name: 'dialogue', label: '对话记录' },
+  { name: 'sms', label: '短信发送记录' }
+]
 
 // 关键证据（从对话记录中筛选 isEvidence 为 true 的）
 const evidenceDialogues = computed(() => detailDialogues.value.filter(d => d.isEvidence))
@@ -603,7 +621,7 @@ async function loadData() {
       size: pageInfo.size,
       riskLevel: filters.riskLevel || undefined,
       riskTypes: filters.riskTypes.length > 0 ? filters.riskTypes.join(',') : undefined,
-      emailStatus: filters.emailStatus || undefined,
+      smsStatus: filters.smsStatus || undefined,
       studentSearch: filters.studentSearch || undefined,
       startTime: filters.startTime || undefined,
       endTime: filters.endTime || undefined
@@ -697,7 +715,7 @@ function handleReset() {
   Object.assign(filters, {
     riskLevel: '',
     riskTypes: [],
-    emailStatus: '',
+    smsStatus: '',
     studentSearch: '',
     startTime: '',
     endTime: ''
@@ -730,11 +748,11 @@ async function showDetail(row) {
     const [detail, dialogues, logs] = await Promise.all([
       getWarningDetail(row.id),
       getWarningDialogues(row.id),
-      getEmailLogs(row.id)
+      getSmsLogs(row.id)
     ])
     currentDetail.value = detail
     detailDialogues.value = dialogues
-    emailLogs.value = logs
+    smsLogs.value = logs
     detailTab.value = 'overview'
     detailVisible.value = true
   } catch (e) {
@@ -778,7 +796,7 @@ async function handleExport() {
     const params = {
       riskLevel: filters.riskLevel || undefined,
       riskTypes: filters.riskTypes.length > 0 ? filters.riskTypes.join(',') : undefined,
-      emailStatus: filters.emailStatus || undefined,
+      smsStatus: filters.smsStatus || undefined,
       studentSearch: filters.studentSearch || undefined,
       startTime: filters.startTime || undefined,
       endTime: filters.endTime || undefined
@@ -826,8 +844,8 @@ function getConfidenceColor(confidence) {
   return '#F56C6C'
 }
 
-// 辅助函数 - 邮件状态（仅 已发送 / 发送失败 两态）
-function getEmailStatusText(status) {
+// 辅助函数 - 短信状态（仅 已发送 / 发送失败 两态）
+function getSmsStatusText(status) {
   const map = {
     sent: '已发送 ✓',
     failed: '发送失败 ✗'
@@ -835,7 +853,7 @@ function getEmailStatusText(status) {
   return map[status] || status
 }
 
-function getEmailStatusType(status) {
+function getSmsStatusType(status) {
   const map = {
     sent: 'success',
     failed: 'danger'
@@ -1111,7 +1129,7 @@ function getContentTypeLabel(type) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .confidence-value {
@@ -1141,31 +1159,90 @@ function getContentTypeLabel(type) {
 }
 
 /* 详情弹窗 */
-.detail-container {
+.warning-detail-dialog :deep(.el-dialog) {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  max-height: 85vh;
+}
+
+.warning-detail-dialog :deep(.el-dialog__header) {
+  padding: 0;
+  margin: 0;
+  position: relative;
+}
+
+.warning-detail-dialog :deep(.el-dialog__headerbtn) {
+  position: absolute;
+  top: 12px;
+  right: 20px;
+  z-index: 2;
+}
+
+.warning-detail-dialog :deep(.el-dialog__body) {
+  height: 800px;
+  overflow-y: auto;
+  padding: 0;
+}
+
+/* 自定义 Tab */
+.custom-tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 4px;
+}
+
+.custom-tab-item {
+  position: relative;
+  padding: 0 20px;
+  height: 50px;
+  line-height: 50px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-600);
+  cursor: pointer;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.custom-tab-item:hover {
+  color: var(--brand);
+}
+
+.custom-tab-item.active {
+  color: var(--brand);
+}
+
+.custom-tabs::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.custom-tab-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--brand);
+  z-index: 1;
+}
+
+/* 弹窗内容区 */
+.detail-body {
+  padding: 20px;
+  overflow-y: auto;
 }
 
 .detail-card {
   border: 1px solid var(--line);
-}
-
-/* 详情 Tab */
-.detail-tabs {
-  margin-top: 4px;
-}
-
-.detail-tabs :deep(.el-tabs__item) {
-  font-weight: 600;
-}
-
-.detail-tabs :deep(.el-tabs__item.is-active) {
-  color: var(--brand);
-}
-
-.detail-tabs :deep(.el-tabs__active-bar) {
-  background-color: var(--brand);
 }
 
 .card-header {

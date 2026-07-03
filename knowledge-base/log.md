@@ -47,4 +47,8 @@
 - 2026-06-29 | 修改 | src/views/PsychologicalWarnings.vue | 兜底过滤历史 P3 数据,文案改写"P0-P2",tooltip 可键盘聚焦,导出文件名改 csv 加 P0-P2 后缀 | Claude
 - 2026-06-29 | 修改 | mock/warning.js | STATS_BY_PERIOD 与列表 P0/P1/P2 实际条数对齐,补充 id 缺号注释 | Claude
 - 2026-06-29 | 更新 | docs/QUICK_REFERENCE.md | 顶部加 2026-06-29 P3 退出后台说明,关键词属性段同步当前实现 | Claude
+- 2026-07-03 | 更新 | src/views/PsychologicalWarnings.vue | 邮件改短信,移除快路/慢路,新增触发消息时间字段 | Claude
+- 2026-07-03 | 更新 | src/api/warning.js | getEmailLogs 改 getSmsLogs,resendWarningEmail 改 resendWarningSms,更新注释 | Claude
+- 2026-07-03 | 更新 | mock/warning.js | 数据结构全部改为短信相关字段(counselorPhone/smsSendStatus/triggerMessageTime),移除 triggerType | Claude
+- 2026-07-03 | 新增 | knowledge-base/modules/psychological-warnings-flow.md | 心理风险预警流程文档（2026-07版） | Claude
 

@@ -47,18 +47,13 @@
       </el-table>
 
       <!-- Pagination -->
-      <div class="card-footer">
-        <div class="footer-info">共 {{ pageInfo.total }} 条 · 每页 {{ pageInfo.size }} 条</div>
-        <el-pagination
-          v-model:current-page="pageInfo.page"
-          v-model:page-size="pageInfo.size"
-          :total="pageInfo.total"
-          :page-sizes="[10, 20, 50]"
-          layout="prev, pager, next, sizes, jumper"
-          @size-change="loadData"
-          @current-change="loadData"
-        />
-      </div>
+      <app-pagination
+        v-model:current-page="pageInfo.page"
+        v-model:page-size="pageInfo.size"
+        :total="pageInfo.total"
+        @size-change="handleSearch"
+        @current-change="handleSearch"
+      />
     </div>
 
     <!-- Dialog -->
@@ -92,14 +87,14 @@
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">确定</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, Plus } from '@element-plus/icons-vue'
 import {
@@ -109,32 +104,45 @@ import {
   deleteQuickQuestion
 } from '../api/quickQuestion'
 import { getAgents } from '../api/agent'
+import { AppPagination } from '../components/base'
+import { useCrudList, useDialog } from '../composables'
 
 const agentOptions = ref([])
 
-const loading = ref(false)
+// CRUD 列表逻辑
+const {
+  loading,
+  tableData,
+  pageInfo,
+  loadData,
+  deleteItem,
+  resetPage
+} = useCrudList({ getList: getQuickQuestions })
+
+// 搜索
 const searchText = ref('')
-const dialogVisible = ref(false)
-const isEdit = ref(false)
-const editingId = ref(null)
-const formRef = ref(null)
+function handleSearch() {
+  resetPage()
+  loadData({ title: searchText.value || undefined })
+}
 
-const tableData = ref([])
-const pageInfo = reactive({ page: 1, size: 10, total: 0 })
-
-const initForm = () => ({
+// 弹窗逻辑
+const {
+  visible: dialogVisible,
+  isEdit,
+  formRef,
+  form,
+  submitting,
+  open: openDialog,
+  submit: submitForm
+} = useDialog(() => ({
   title: '',
   agentId: ''
-})
-const form = reactive(initForm())
+}))
 
 const rules = {
   title: [{ required: true, message: '请输入问题内容', trigger: 'blur' }],
   agentId: [{ required: true, message: '请选择关联智能体', trigger: 'change' }]
-}
-
-function resetPage() {
-  pageInfo.page = 1
 }
 
 async function loadAgentOptions() {
@@ -146,69 +154,17 @@ async function loadAgentOptions() {
   }
 }
 
-async function loadData() {
-  loading.value = true
-  try {
-    const res = await getQuickQuestions({
-      page: pageInfo.page,
-      size: pageInfo.size,
-      title: searchText.value || undefined
-    })
-    tableData.value = res.list
-    pageInfo.total = res.total
-  } catch (e) {
-    // 错误已由拦截器统一提示
-  } finally {
-    loading.value = false
-  }
-}
-
-function openDialog(row) {
-  if (row) {
-    isEdit.value = true
-    editingId.value = row.id
-    form.title = row.title
-    form.agentId = row.agentId
-  } else {
-    isEdit.value = false
-    editingId.value = null
-    Object.assign(form, initForm())
-  }
-  dialogVisible.value = true
-}
-
-function handleSubmit() {
-  formRef.value.validate(async valid => {
-    if (!valid) return
-    try {
-      if (isEdit.value) {
-        await updateQuickQuestion(editingId.value, {
-          title: form.title,
-          agentId: form.agentId
-        })
-      } else {
-        await createQuickQuestion({
-          title: form.title,
-          agentId: form.agentId
-        })
-      }
-      dialogVisible.value = false
-      ElMessage.success('操作成功')
-      loadData()
-    } catch (e) {
-      // 错误已由拦截器统一提示
-    }
+async function handleSubmit() {
+  await submitForm(createQuickQuestion, updateQuickQuestion, () => {
+    ElMessage.success('操作成功')
+    handleSearch()
   })
 }
 
 async function handleDelete(row) {
-  try {
-    await deleteQuickQuestion(row.id)
-    ElMessage.success('删除成功')
-    loadData()
-  } catch (e) {
-    // 错误已由拦截器统一提示
-  }
+  await deleteItem(row.id, deleteQuickQuestion)
+  ElMessage.success('删除成功')
+  handleSearch()
 }
 
 onMounted(() => {
@@ -232,19 +188,6 @@ onMounted(() => {
   border-bottom: 1px solid var(--line);
   gap: 14px;
   flex-wrap: wrap;
-}
-
-.card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 20px;
-  border-top: 1px solid var(--line);
-}
-
-.footer-info {
-  font-size: 13px;
-  color: var(--ink-400);
 }
 
 .cell-name {

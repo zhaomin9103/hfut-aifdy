@@ -6,7 +6,7 @@ import request from './request'
 
 /**
  * 分页查询预警记录列表
- * @param {Object} params - { page, size, riskLevel?, riskTypes?, emailStatus?, triggerType?, studentSearch?, startTime?, endTime? }
+ * @param {Object} params - { page, size, riskLevel?, riskTypes?, smsStatus?, studentSearch?, startTime?, endTime? }
  * @returns {Promise<{list: Array, total: number, page: number, size: number}>}
  */
 export function getWarnings(params) {
@@ -32,20 +32,20 @@ export function getWarningDialogues(warningId) {
 }
 
 /**
- * 获取邮件发送日志
+ * 获取短信发送日志
  * @param {number} warningId
  * @returns {Promise<Array>}
  */
-export function getEmailLogs(warningId) {
-  return request.get(`/psychological-warnings/${warningId}/email-logs`)
+export function getSmsLogs(warningId) {
+  return request.get(`/psychological-warnings/${warningId}/sms-logs`)
 }
 
 /**
- * 重新发送预警邮件
+ * 重新发送预警短信
  * @param {number} id
  */
-export function resendWarningEmail(id) {
-  return request.post(`/psychological-warnings/${id}/resend-email`)
+export function resendWarningSms(id) {
+  return request.post(`/psychological-warnings/${id}/resend-sms`)
 }
 
 /**
@@ -59,7 +59,7 @@ export function markWarningHandled(id, data) {
 
 /**
  * 获取统计数据
- * 业务规则: P3 低危由 AI 端内疏导,后台不留档、不发邮件;此接口仅返回 P0/P1/P2 计数。
+ * 业务规则: P3 低危由 AI 端内疏导,后台不留档、不发短信;此接口仅返回 P0/P1/P2 计数。
  * @param {Object} params - { period?: '7' | '30' | '180' | 'all' } 默认 '30'
  * @returns {Promise<Object>} - { period, p0Count, p1Count, p2Count }
  */
