@@ -34,6 +34,17 @@ export function resetUserPassword(id) {
 }
 
 /**
+ * 更新用户菜单权限
+ * @param {number} id
+ * @param {Object} data - { menuKeys: string[] } 可访问的菜单 key 列表
+ *   admin 账号后端拒绝该操作（默认拥有全部权限，不支持编辑）
+ * @returns {Promise<{id, menuKeys}>}
+ */
+export function updateUserMenuKeys(id, data) {
+  return request.put(`/users/${id}/menu-keys`, data)
+}
+
+/**
  * 删除用户
  * @param {number} id
  * @returns {Promise<{id}>}

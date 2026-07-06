@@ -9,6 +9,7 @@
       create-text="新增用户"
       :show-edit="false"
       :show-delete="false"
+      action-width="240"
       @create="openCreateDialog"
       @size-change="handleSearch"
       @current-change="handleSearch"
@@ -25,7 +26,7 @@
         />
       </template>
 
-      <template #actions>
+      <template #toolbar-actions>
         <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
       </template>
 
@@ -55,6 +56,7 @@
           <span class="text-placeholder">不可操作</span>
         </template>
         <template v-else>
+          <el-button link type="primary" @click="openMenuDialog(row)">菜单权限</el-button>
           <el-button link type="primary" @click="handleResetPassword(row)">重置密码</el-button>
           <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
         </template>
@@ -69,6 +71,16 @@
         </el-form-item>
         <el-form-item label="工号" prop="employeeId">
           <el-input v-model="createForm.employeeId" placeholder="选填" maxlength="20" />
+        </el-form-item>
+        <el-form-item label="菜单权限" prop="menuKeys">
+          <el-checkbox-group v-model="createForm.menuKeys" class="menu-checkbox-group">
+            <el-checkbox
+              v-for="menu in MENU_ITEMS"
+              :key="menu.key"
+              :value="menu.key"
+              :label="menu.title"
+            />
+          </el-checkbox-group>
         </el-form-item>
         <el-alert
           type="info"
@@ -85,6 +97,25 @@
       <template #footer>
         <el-button @click="createVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="submitCreate">确定</el-button>
+      </template>
+    </app-dialog>
+
+    <!-- 菜单权限编辑弹窗 -->
+    <app-dialog v-model="menuVisible" title="编辑菜单权限" width="480px">
+      <div class="menu-dialog-header">
+        为用户「<strong>{{ menuTarget.name }}</strong>（{{ menuTarget.username }}）」勾选可访问的菜单
+      </div>
+      <el-checkbox-group v-model="menuForm.menuKeys" class="menu-checkbox-group">
+        <el-checkbox
+          v-for="menu in MENU_ITEMS"
+          :key="menu.key"
+          :value="menu.key"
+          :label="menu.title"
+        />
+      </el-checkbox-group>
+      <template #footer>
+        <el-button @click="menuVisible = false">取消</el-button>
+        <el-button type="primary" :loading="menuSubmitting" @click="submitMenuKeys">保存</el-button>
       </template>
     </app-dialog>
 
@@ -124,10 +155,11 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, CopyDocument } from '@element-plus/icons-vue'
-import { getUsers, createUser, resetUserPassword, deleteUser } from '../api/user'
+import { getUsers, createUser, resetUserPassword, deleteUser, updateUserMenuKeys } from '../api/user'
 import { AppDialog } from '../components/base'
 import { CrudTable } from '../components/business'
 import { useCrudList } from '../composables'
+import { MENU_ITEMS } from '../constants/menus'
 
 const DEFAULT_PASSWORD = 'hfut123456'
 
@@ -151,7 +183,7 @@ function handleSearch() {
 const createVisible = ref(false)
 const submitting = ref(false)
 const createFormRef = ref(null)
-const createForm = reactive({ name: '', employeeId: '' })
+const createForm = reactive({ name: '', employeeId: '', menuKeys: [] })
 const createRules = {
   name: [
     { required: true, message: '请输入姓名', trigger: 'blur' },
@@ -171,6 +203,7 @@ const passwordDialog = reactive({
 function openCreateDialog() {
   createForm.name = ''
   createForm.employeeId = ''
+  createForm.menuKeys = []
   createVisible.value = true
 }
 
@@ -181,7 +214,8 @@ function submitCreate() {
     try {
       const res = await createUser({
         name: createForm.name.trim(),
-        employeeId: createForm.employeeId.trim()
+        employeeId: createForm.employeeId.trim(),
+        menuKeys: [...createForm.menuKeys]
       })
       createVisible.value = false
       ElMessage.success('创建成功')
@@ -198,6 +232,35 @@ function submitCreate() {
       submitting.value = false
     }
   })
+}
+
+// ===== 菜单权限编辑弹窗 =====
+const menuVisible = ref(false)
+const menuSubmitting = ref(false)
+const menuTarget = reactive({ id: null, name: '', username: '' })
+const menuForm = reactive({ menuKeys: [] })
+
+function openMenuDialog(row) {
+  menuTarget.id = row.id
+  menuTarget.name = row.name
+  menuTarget.username = row.username
+  // 回填当前权限（拷贝避免直接引用列表数据）
+  menuForm.menuKeys = Array.isArray(row.menuKeys) ? [...row.menuKeys] : []
+  menuVisible.value = true
+}
+
+async function submitMenuKeys() {
+  menuSubmitting.value = true
+  try {
+    await updateUserMenuKeys(menuTarget.id, { menuKeys: [...menuForm.menuKeys] })
+    ElMessage.success('菜单权限已更新')
+    menuVisible.value = false
+    loadData()
+  } catch (e) {
+    // 错误已由拦截器统一提示
+  } finally {
+    menuSubmitting.value = false
+  }
 }
 
 // 重置密码
@@ -329,5 +392,19 @@ onMounted(() => loadData())
   font-weight: 600;
   color: var(--primary);
   letter-spacing: 1px;
+}
+
+/* 菜单权限勾选组：两列排列，避免单列过长 */
+.menu-checkbox-group {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 16px;
+}
+
+.menu-dialog-header {
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: var(--text-muted);
+  line-height: 1.6;
 }
 </style>

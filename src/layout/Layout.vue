@@ -12,33 +12,16 @@
 
       <nav class="nav-menu">
         <div class="nav-label">运营管理</div>
-        <router-link to="/agents" class="nav-item" :class="{ active: route.path === '/agents' }">
-          <el-icon><Cpu /></el-icon>
-          <span>智能体管理</span>
-        </router-link>
-        <router-link to="/categories" class="nav-item" :class="{ active: route.path === '/categories' }">
-          <el-icon><Grid /></el-icon>
-          <span>分类管理</span>
-        </router-link>
-        <router-link to="/quick-questions" class="nav-item" :class="{ active: route.path === '/quick-questions' }">
-          <el-icon><ChatDotRound /></el-icon>
-          <span>快捷问题配置</span>
-        </router-link>
-        <router-link to="/feedback" class="nav-item" :class="{ active: route.path === '/feedback' }">
-          <el-icon><ChatLineSquare /></el-icon>
-          <span>用户反馈</span>
-        </router-link>
-        <router-link to="/psychological-warnings" class="nav-item" :class="{ active: route.path === '/psychological-warnings' }">
-          <el-icon><Warning /></el-icon>
-          <span>心理风险预警</span>
-        </router-link>
-        <router-link to="/risk-interception" class="nav-item" :class="{ active: route.path === '/risk-interception' }">
-          <el-icon><Document /></el-icon>
-          <span>风险拦截记录</span>
-        </router-link>
-        <router-link to="/user-management" class="nav-item" :class="{ active: route.path === '/user-management' }">
-          <el-icon><User /></el-icon>
-          <span>用户管理</span>
+        <!-- 菜单按当前用户权限动态渲染（admin 全部可见），数据源见 constants/menus.js -->
+        <router-link
+          v-for="menu in accessibleMenus"
+          :key="menu.key"
+          :to="menu.path"
+          class="nav-item"
+          :class="{ active: route.path === menu.path }"
+        >
+          <el-icon><component :is="menuIcons[menu.icon]" /></el-icon>
+          <span>{{ menu.title }}</span>
         </router-link>
       </nav>
 
@@ -138,12 +121,18 @@ import { computed, ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Cpu, Grid, ChatDotRound, ChatLineSquare, Warning, Document, User, ArrowDown } from '@element-plus/icons-vue'
-import { getCurrentUser, clearAuth } from '../utils/auth'
+import { getCurrentUser, clearAuth, getAccessibleMenus } from '../utils/auth'
 import { changePassword } from '../api/user'
 
 const route = useRoute()
 const router = useRouter()
 const currentTitle = computed(() => route.meta.title || '')
+
+// 菜单图标名 → 组件映射（菜单数据源中 icon 为字符串名，见 constants/menus.js）
+const menuIcons = { Cpu, Grid, ChatDotRound, ChatLineSquare, Warning, Document, User }
+
+// 当前用户可访问的菜单（admin 全部可见，普通用户按 menuKeys 过滤）
+const accessibleMenus = computed(() => getAccessibleMenus())
 
 // 当前登录用户
 const currentUser = computed(() => getCurrentUser() || { name: '未登录', username: '' })

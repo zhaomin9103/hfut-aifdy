@@ -6,7 +6,8 @@
         <slot name="search" />
       </template>
       <template #actions>
-        <slot name="actions" />
+        <!-- 工具栏动作插槽（无 row，用于查询/筛选等按钮）；与表格行操作插槽区分，避免命名冲突 -->
+        <slot name="toolbar-actions" />
         <el-button
           v-if="showCreate"
           type="primary"

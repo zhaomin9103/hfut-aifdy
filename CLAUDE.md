@@ -47,7 +47,15 @@ Data flow: `views/*.vue` → `api/*.js` → shared `api/request.js` (axios) → 
 
 **Auth (`src/utils/auth.js`)** — token + currentUser in `localStorage` (keys `token`, `currentUser`). Demo tokens are `mock-token-<id>`; real backend should use JWT. `router.js` `beforeEach` guard redirects unauthenticated access to `/login` (routes with `meta.public: true` are exempt).
 
-**Routing = menu (`src/router.js`)** — the router is the single source of truth for pages AND the sidebar. `Layout.vue` is the shell (sidebar + content); each child route's `meta.title` is also its sidebar label. Add a page by adding a lazy-loaded (`() => import(...)`) child route. Current routes: `/agents`, `/categories`, `/quick-questions`, `/feedback`, `/psychological-warnings`, `/risk-interception`, `/user-management` (`/` redirects to `/agents`). Uses `createWebHistory`, so deployments must fall back unknown paths to `index.html` (see `public/_redirects`, `netlify.toml`).
+**Routing & menu (`src/router.js` + `src/constants/menus.js`)** — routes define pages; `src/constants/menus.js` (`MENU_ITEMS`) is the single source for the sidebar (key/title/path/icon), consumed by three places: `Layout.vue` sidebar rendering, the router guard, and the user-management permission checkboxes. Add a page by (1) adding a lazy-loaded (`() => import(...)`) child route with `meta.title` + `meta.menuKey`, and (2) adding a matching entry to `MENU_ITEMS`. Current routes: `/agents`, `/categories`, `/quick-questions`, `/feedback`, `/psychological-warnings`, `/risk-interception`, `/user-management` (`/` redirects to `/agents`). Uses `createWebHistory`, so deployments must fall back unknown paths to `index.html` (see `public/_redirects`, `netlify.toml`).
+
+**Menu permissions (`src/utils/auth.js` + `src/constants/menus.js`)** — each user carries a `menuKeys` array (subset of `MENU_ITEMS` keys) returned at login and stored in `currentUser`. `admin` (`isAdmin: true`) bypasses all checks and sees every menu; regular users see only their `menuKeys`. Enforcement is **hidden + intercepted**: `getAccessibleMenus()` filters the sidebar, and the `router.beforeEach` guard redirects no-access routes (via `meta.menuKey`) to the user's first accessible menu (`getFirstAccessiblePath()`), falling back to `/login` if none. Semantics are **fail-closed** — missing/empty `menuKeys` = no access. Front-end hiding is not a security boundary; the real backend must re-check permissions per endpoint. `admin` menu-key edits are rejected client- and server-side.
+
+**Shared UI layer (`src/components/` + `src/composables/`)** — most list pages are built by composing three pieces rather than hand-rolling tables/dialogs:
+- `components/business/CrudTable.vue` — list + toolbar + pagination shell. Slots: `#search` (filters) and `#toolbar-actions` (toolbar buttons, no row context) are distinct from `#actions` (per-row operations, receives `{ row, $index }`). **Do not reuse `#actions` for toolbar buttons** — the toolbar renders without a row, so accessing `row.*` there crashes the page.
+- `composables/useCrudList({ getList })` — provides `loading`, `tableData`, `pageInfo`, `loadData(filters)`, `deleteItem(id, apiFn)`, `resetPage()`. `deleteItem` does not auto-reload; the page calls `loadData` after (so it can pass current filters).
+- `composables/useDialog(() => initialForm)` — provides `visible`, `isEdit`, `form`, `formRef`, `submitting`, `open(row?)`, `submit(createFn, updateFn, onSuccess)`. `open(row)` fills only keys already present in the initial form object; `submit` validates then dispatches create/update by `isEdit`.
+- `components/base/` — lower-level `AppDialog`, `AppTable`, `AppToolbar`, `AppPagination`, `StatCard`. Import via the barrels `components/base` and `components/business`.
 
 ## Conventions
 
@@ -64,6 +72,7 @@ Data flow: `views/*.vue` → `api/*.js` → shared `api/request.js` (axios) → 
 - **production**: `main.js` gates mock loading behind `import.meta.env.PROD && VITE_USE_MOCK === 'true'`; in `npm run build` this is statically false and tree-shaken away (no mockjs in the bundle).
 - To fully remove demo capability: delete `src/mock-prod.js`, `mock/`, `.env.demo`, `netlify.toml`, `public/_redirects` — production build is unaffected.
 
-## knowledge-base/
+## Documentation
 
-`knowledge-base/` is a curated long-term project knowledge store (architecture, conventions, pitfalls, module docs), separate from one-off task workspaces. Useful for context, but **verify against code before relying on it** — e.g. its route table currently lists 5 routes while `router.js` has 7. Code is the source of truth. Changes there are expected to be logged in `knowledge-base/log.md`.
+- `docs/PRD-*.md` — per-module product requirements (7 modules, one file each), describing feature logic and the backend contract each module expects. The primary reference for what a module *should* do. Written as delivery specs for the backend team.
+- `knowledge-base/` — a curated long-term project knowledge store (architecture, conventions, pitfalls, module docs), separate from one-off task workspaces. Useful for context, but **verify against code before relying on it** — it can lag behind (e.g. route counts). Code is the source of truth. Changes there are expected to be logged in `knowledge-base/log.md`.
