@@ -10,13 +10,19 @@
           clearable
           style="width: 280px"
           @clear="loadData"
-          @input="resetPage"
         />
         <el-button type="primary" :icon="Plus" @click="openDialog()">添加问题</el-button>
       </div>
 
       <!-- Table -->
-      <el-table :data="tableData" style="width: 100%" v-loading="loading">
+      <el-table :data="tableData" :row-key="(row) => row.id" style="width: 100%" v-loading="loading">
+        <el-table-column label="" width="60" align="center" fixed="left">
+          <template #default>
+            <div class="drag-handle" style="cursor: move;">
+              <el-icon :size="16"><Operation /></el-icon>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="id" label="ID" width="60" />
         <el-table-column prop="title" label="问题名称" min-width="200">
           <template #default="{ row }">
@@ -45,15 +51,6 @@
           </template>
         </el-table-column>
       </el-table>
-
-      <!-- Pagination -->
-      <app-pagination
-        v-model:current-page="pageInfo.page"
-        v-model:page-size="pageInfo.size"
-        :total="pageInfo.total"
-        @size-change="handleSearch"
-        @current-change="handleSearch"
-      />
     </div>
 
     <!-- Dialog -->
@@ -94,17 +91,18 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search, Plus } from '@element-plus/icons-vue'
+import { Search, Plus, Operation } from '@element-plus/icons-vue'
+import Sortable from 'sortablejs'
 import {
   getQuickQuestions,
   createQuickQuestion,
   updateQuickQuestion,
-  deleteQuickQuestion
+  deleteQuickQuestion,
+  batchUpdateQuickQuestionSort
 } from '../api/quickQuestion'
 import { getAgents } from '../api/agent'
-import { AppPagination } from '../components/base'
 import { useCrudList, useDialog } from '../composables'
 
 const agentOptions = ref([])
@@ -113,17 +111,14 @@ const agentOptions = ref([])
 const {
   loading,
   tableData,
-  pageInfo,
   loadData,
-  deleteItem,
-  resetPage
+  deleteItem
 } = useCrudList({ getList: getQuickQuestions })
 
 // 搜索
 const searchText = ref('')
 function handleSearch() {
-  resetPage()
-  loadData({ title: searchText.value || undefined })
+  loadData({ page: 1, size: 999, title: searchText.value || undefined })
 }
 
 // 弹窗逻辑
@@ -167,9 +162,60 @@ async function handleDelete(row) {
   handleSearch()
 }
 
+// 拖拽排序
+let sortableInstance = null
+
+function initDragSort() {
+  nextTick(() => {
+    // 直接查询当前页面的tbody元素
+    const tbody = document.querySelector('.el-table__body tbody')
+    if (!tbody) {
+      console.warn('未找到表格tbody元素')
+      return
+    }
+
+    // 销毁旧实例
+    if (sortableInstance) {
+      sortableInstance.destroy()
+    }
+
+    sortableInstance = Sortable.create(tbody, {
+      handle: '.drag-handle',
+      animation: 150,
+      ghostClass: 'sortable-ghost',
+      onEnd: async (evt) => {
+        if (evt.oldIndex === evt.newIndex) return
+
+        // 构建新的排序数组
+        const newTableData = [...tableData.value]
+        const movedItem = newTableData.splice(evt.oldIndex, 1)[0]
+        newTableData.splice(evt.newIndex, 0, movedItem)
+
+        // 更新 sortOrder 值
+        const sortUpdateData = newTableData.map((item, index) => ({
+          id: item.id,
+          sortOrder: index
+        }))
+
+        try {
+          await batchUpdateQuickQuestionSort(sortUpdateData)
+          ElMessage.success('排序已更新')
+          // 重新加载保持服务端数据一致
+          await loadData({ page: 1, size: 999, title: searchText.value || undefined })
+        } catch (e) {
+          // 错误已由拦截器统一提示，重新加载恢复原顺序
+          await loadData({ page: 1, size: 999, title: searchText.value || undefined })
+        }
+      }
+    })
+  })
+}
+
 onMounted(() => {
   loadAgentOptions()
-  loadData()
+  loadData({ page: 1, size: 999 }).then(() => {
+    initDragSort()
+  })
 })
 </script>
 
@@ -193,5 +239,22 @@ onMounted(() => {
 .cell-name {
   font-weight: 600;
   color: var(--ink-900);
+}
+
+.drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--el-text-color-secondary);
+  transition: color 0.2s;
+}
+
+.drag-handle:hover {
+  color: var(--el-color-primary);
+}
+
+:deep(.sortable-ghost) {
+  opacity: 0.4;
+  background: var(--el-fill-color-light);
 }
 </style>

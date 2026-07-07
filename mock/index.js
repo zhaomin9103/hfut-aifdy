@@ -103,6 +103,21 @@ export default [
       return success(null)
     }
   },
+  {
+    url: '/api/agents/batch-sort',
+    method: 'put',
+    response: ({ body }) => {
+      const { items } = body
+      if (!Array.isArray(items)) return success(null)
+
+      items.forEach(({ id, sortOrder }) => {
+        const agent = agents.find(a => a.id === id)
+        if (agent) agent.sortOrder = sortOrder
+      })
+
+      return success(null)
+    }
+  },
 
   // ---------- 分类管理 ----------
   {
@@ -141,6 +156,21 @@ export default [
     response: ({ url }) => {
       const id = Number(url.split('/').pop())
       categories = categories.filter(c => c.id !== id)
+      return success(null)
+    }
+  },
+  {
+    url: '/api/categories/batch-sort',
+    method: 'put',
+    response: ({ body }) => {
+      const { items } = body
+      if (!Array.isArray(items)) return success(null)
+
+      items.forEach(({ id, sortOrder }) => {
+        const category = categories.find(c => c.id === id)
+        if (category) category.sortOrder = sortOrder
+      })
+
       return success(null)
     }
   },
@@ -194,6 +224,17 @@ export default [
     response: ({ url }) => {
       const id = Number(url.split('/').pop())
       quickQuestions = quickQuestions.filter(q => q.id !== id)
+      return success(null)
+    }
+  },
+  {
+    url: '/api/quick-questions/batch-sort',
+    method: 'put',
+    response: ({ body }) => {
+      body.items.forEach(item => {
+        const question = quickQuestions.find(q => q.id === item.id)
+        if (question) question.sortOrder = item.sortOrder
+      })
       return success(null)
     }
   },

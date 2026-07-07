@@ -21,8 +21,10 @@
 
     <!-- 表格 -->
     <app-table
+      ref="tableEl"
       :data="data"
       :loading="loading"
+      :row-key="rowKey"
       :show-actions="showActions"
       :show-edit="showEdit"
       :show-delete="showDelete"
@@ -52,10 +54,15 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import AppToolbar from '../base/AppToolbar.vue'
 import AppTable from '../base/AppTable.vue'
 import AppPagination from '../base/AppPagination.vue'
+
+const tableEl = ref(null)
+
+defineExpose({ $el: tableEl })
 
 defineProps({
   data: {
@@ -65,6 +72,10 @@ defineProps({
   loading: {
     type: Boolean,
     default: false
+  },
+  rowKey: {
+    type: [String, Function],
+    default: undefined
   },
   total: {
     type: Number,

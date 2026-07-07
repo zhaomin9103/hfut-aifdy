@@ -1,18 +1,16 @@
-<template>
+﻿<template>
   <div class="page-container">
     <crud-table
+      ref="tableRef"
       :data="tableData"
       :loading="loading"
-      :total="pageInfo.total"
-      :page-size="pageInfo.size"
-      :current-page="pageInfo.page"
+      :show-pagination="false"
       create-text="添加智能体"
       delete-confirm-text="该智能体"
+      :row-key="(row) => row.id"
       @create="openDialog()"
       @edit="openDialog"
       @delete="handleDelete"
-      @size-change="handleSearch"
-      @current-change="handleSearch"
     >
       <template #search>
         <el-select
@@ -37,12 +35,17 @@
           clearable
           style="width: 280px"
           @clear="handleSearch"
-          @input="resetPage"
         />
       </template>
 
-      <el-table-column prop="id" label="ID" width="60" />
-      <el-table-column prop="name" label="智能体名称" min-width="200">
+      <el-table-column label="" width="60" align="center" fixed="left">
+        <template #default>
+          <div class="drag-handle" style="cursor: move;">
+            <el-icon :size="16"><Operation /></el-icon>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column prop="id" label="ID" width="60" />      <el-table-column prop="name" label="智能体名称" min-width="200">
         <template #default="{ row }">
           <span class="cell-name">{{ row.name }}</span>
         </template>
@@ -57,28 +60,6 @@
       <el-table-column prop="category" label="分类" width="120">
         <template #default="{ row }">
           <el-tag type="primary" size="small">{{ row.category }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="80" align="center">
-        <template #default="{ row }">
-          <el-switch
-            v-model="row.status"
-            active-value="active"
-            inactive-value="inactive"
-            @change="handleStatusChange(row)"
-          />
-        </template>
-      </el-table-column>
-      <el-table-column label="排序" width="150" align="center">
-        <template #default="{ row }">
-          <el-input-number
-            v-model="row.sortOrder"
-            :min="0"
-            :max="99"
-            size="small"
-            controls-position="right"
-            @change="saveSort(row)"
-          />
         </template>
       </el-table-column>
     </crud-table>
@@ -106,46 +87,52 @@
         <el-form-item label="链接" prop="link">
           <el-input v-model="form.link" placeholder="请输入智能体链接地址" />
         </el-form-item>
-        <el-form-item label="排序" prop="sortOrder">
-          <el-input-number v-model="form.sortOrder" :min="0" :max="99" />
-        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+          确定
+        </el-button>
       </template>
     </app-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search, Link } from '@element-plus/icons-vue'
-import { getAgents, createAgent, updateAgent, deleteAgent } from '../api/agent'
+import { Search, Link, Operation } from '@element-plus/icons-vue'
+import Sortable from 'sortablejs'
+import {
+  getAgents,
+  createAgent,
+  updateAgent,
+  deleteAgent,
+  batchUpdateAgentSort
+} from '../api/agent'
 import { getCategories } from '../api/category'
 import { AppDialog } from '../components/base'
 import { CrudTable } from '../components/business'
 import { useCrudList, useDialog } from '../composables'
 
+const tableRef = ref(null)
 const categoryOptions = ref([])
 
 // CRUD 列表逻辑
 const {
   loading,
   tableData,
-  pageInfo,
   loadData,
-  deleteItem,
-  resetPage
+  deleteItem
 } = useCrudList({ getList: getAgents })
 
 // 搜索
 const categoryFilter = ref('')
 const searchText = ref('')
 function handleSearch() {
-  resetPage()
   loadData({
+    page: 1,
+    size: 999,
     category: categoryFilter.value || undefined,
     name: searchText.value || undefined
   })
@@ -163,8 +150,7 @@ const {
 } = useDialog(() => ({
   name: '',
   category: '',
-  link: '',
-  sortOrder: 0
+  link: ''
 }))
 
 const rules = {
@@ -195,28 +181,70 @@ async function handleDelete(row) {
   handleSearch()
 }
 
-async function handleStatusChange(row) {
-  try {
-    await updateAgent(row.id, { status: row.status })
-    ElMessage.success(`已${row.status === 'active' ? '启用' : '停用'}「${row.name}」`)
-  } catch (e) {
-    // 失败时回滚开关状态
-    row.status = row.status === 'active' ? 'inactive' : 'active'
-  }
-}
+// 拖拽排序
+let sortableInstance = null
 
-async function saveSort(row) {
-  try {
-    await updateAgent(row.id, { sortOrder: row.sortOrder })
-    ElMessage.success('排序已更新')
-  } catch (e) {
-    // 错误已由拦截器统一提示
-  }
+function initDragSort() {
+  nextTick(() => {
+    // 直接查询当前页面的tbody元素
+    const tbody = document.querySelector('.el-table__body tbody')
+    if (!tbody) {
+      console.warn('未找到表格tbody元素')
+      return
+    }
+
+    // 销毁旧实例
+    if (sortableInstance) {
+      sortableInstance.destroy()
+    }
+
+    sortableInstance = Sortable.create(tbody, {
+      handle: '.drag-handle',
+      animation: 150,
+      ghostClass: 'sortable-ghost',
+      onEnd: async (evt) => {
+        if (evt.oldIndex === evt.newIndex) return
+
+        // 构建新的排序数组
+        const newTableData = [...tableData.value]
+        const movedItem = newTableData.splice(evt.oldIndex, 1)[0]
+        newTableData.splice(evt.newIndex, 0, movedItem)
+
+        // 更新 sortOrder 值
+        const sortUpdateData = newTableData.map((item, index) => ({
+          id: item.id,
+          sortOrder: index
+        }))
+
+        try {
+          await batchUpdateAgentSort(sortUpdateData)
+          ElMessage.success('排序已更新')
+          // 重新加载保持服务端数据一致
+          await loadData({
+            page: 1,
+            size: 999,
+            category: categoryFilter.value || undefined,
+            name: searchText.value || undefined
+          })
+        } catch (e) {
+          // 错误已由拦截器统一提示，重新加载恢复原顺序
+          await loadData({
+            page: 1,
+            size: 999,
+            category: categoryFilter.value || undefined,
+            name: searchText.value || undefined
+          })
+        }
+      }
+    })
+  })
 }
 
 onMounted(() => {
   loadCategoryOptions()
-  loadData()
+  loadData({ page: 1, size: 999 }).then(() => {
+    initDragSort()
+  })
 })
 </script>
 
@@ -231,4 +259,23 @@ onMounted(() => {
   font-weight: 600;
   color: var(--ink-900);
 }
+
+.drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--el-text-color-secondary);
+  transition: color 0.2s;
+}
+
+.drag-handle:hover {
+  color: var(--el-color-primary);
+}
+
+:deep(.sortable-ghost) {
+  opacity: 0.4;
+  background: var(--el-fill-color-light);
+}
 </style>
+
+

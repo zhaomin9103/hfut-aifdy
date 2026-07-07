@@ -37,3 +37,11 @@ export function updateCategory(id, data) {
 export function deleteCategory(id) {
   return request.delete(`/categories/${id}`)
 }
+
+/**
+ * 批量更新分类排序
+ * @param {Array<{id: number, sortOrder: number}>} data - 排序数据数组
+ */
+export function batchUpdateCategorySort(data) {
+  return request.put('/categories/batch-sort', { items: data })
+}

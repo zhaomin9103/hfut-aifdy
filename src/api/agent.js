@@ -37,3 +37,11 @@ export function updateAgent(id, data) {
 export function deleteAgent(id) {
   return request.delete(`/agents/${id}`)
 }
+
+/**
+ * 批量更新智能体排序
+ * @param {Array<{id: number, sortOrder: number}>} data - 排序数据数组
+ */
+export function batchUpdateAgentSort(data) {
+  return request.put('/agents/batch-sort', { items: data })
+}

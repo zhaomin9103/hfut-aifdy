@@ -37,3 +37,11 @@ export function updateQuickQuestion(id, data) {
 export function deleteQuickQuestion(id) {
   return request.delete(`/quick-questions/${id}`)
 }
+
+/**
+ * 批量更新快捷问题排序
+ * @param {Array} data - [{ id, sortOrder }]
+ */
+export function batchUpdateQuickQuestionSort(data) {
+  return request.put('/quick-questions/batch-sort', { items: data })
+}

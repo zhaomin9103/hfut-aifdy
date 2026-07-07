@@ -15,7 +15,9 @@
     "echarts": "^6.1.0",
     "element-plus": "^2.9.0",
     "pinyin-pro": "^3.28.1",
+    "sortablejs": "^1.15.7",
     "vue": "^3.4.0",
+    "vue-draggable-next": "^2.3.0",
     "vue-echarts": "^8.0.1",
     "vue-router": "^4.3.0"
   },
