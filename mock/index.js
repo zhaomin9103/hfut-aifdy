@@ -22,15 +22,6 @@ let categories = [
   { id: 5, name: '科研创新', sortOrder: 5 }
 ]
 
-let quickQuestions = [
-  { id: 1, title: '期末考试安排', agentId: 1, agentName: '学业辅导助手', useCount: 1280, createTime: '2026-05-01 10:00:00' },
-  { id: 2, title: '简历怎么写', agentId: 2, agentName: '就业指导顾问', useCount: 960, createTime: '2026-05-02 10:00:00' },
-  { id: 3, title: '如何缓解焦虑', agentId: 3, agentName: '心理咨询师', useCount: 750, createTime: '2026-05-03 10:00:00' },
-  { id: 4, title: '宿舍报修流程', agentId: 4, agentName: '宿舍生活助手', useCount: 520, createTime: '2026-05-04 10:00:00' },
-  { id: 5, title: '大创项目申报', agentId: 5, agentName: '科研创新导师', useCount: 180, createTime: '2026-05-05 10:00:00' },
-  { id: 6, title: '四六级备考', agentId: 1, agentName: '学业辅导助手', useCount: 890, createTime: '2026-05-06 10:00:00' }
-]
-
 let feedbackRecords = [
   { id: 1, userId: 'U10001', userName: '张三', type: '反馈', content: 'AI回答的内容不太准确,比如课程安排的问题,它给的时间是错的,而且也没有提到考试地点的信息,希望改进回答的准确性。', agentName: '学业辅导助手', status: 'pending', createTime: '2026-05-21 14:30:00', handledBy: '', handledRemark: '', handledTime: '', images: ['https://picsum.photos/400/300?random=1', 'https://picsum.photos/400/300?random=2'] },
   { id: 2, userId: 'U10002', userName: '李四', type: '反馈', content: '回复内容显示不完整,截断了', agentName: '就业指导顾问', status: 'processed', createTime: '2026-05-20 10:00:00', handledBy: '系统管理员', handledRemark: '已定位为前端文本截断问题,已修复并发布,回复内容现可完整展示。', handledTime: '2026-05-20 15:20:00', images: [] },
@@ -171,70 +162,6 @@ export default [
         if (category) category.sortOrder = sortOrder
       })
 
-      return success(null)
-    }
-  },
-
-  // ---------- 快捷问题配置 ----------
-  {
-    url: '/api/quick-questions',
-    method: 'get',
-    response: ({ query }) => {
-      const { page = 1, size = 10, title } = query
-      let filtered = quickQuestions
-      if (title) filtered = filtered.filter(q => q.title.includes(title))
-      return success(paginate(filtered, page, size))
-    }
-  },
-  {
-    url: '/api/quick-questions',
-    method: 'post',
-    response: ({ body }) => {
-      const agent = agents.find(a => a.id === body.agentId)
-      const newQuestion = {
-        id: Date.now(),
-        agentName: agent?.name || '',
-        useCount: 0,
-        createTime: new Date().toLocaleString(),
-        ...body
-      }
-      quickQuestions.push(newQuestion)
-      return success(newQuestion)
-    }
-  },
-  {
-    url: '/api/quick-questions/:id',
-    method: 'put',
-    response: ({ body, url }) => {
-      const id = Number(url.split('/').pop())
-      const question = quickQuestions.find(q => q.id === id)
-      if (question) {
-        Object.assign(question, body)
-        if (body.agentId) {
-          const agent = agents.find(a => a.id === body.agentId)
-          question.agentName = agent?.name || ''
-        }
-      }
-      return success(question)
-    }
-  },
-  {
-    url: '/api/quick-questions/:id',
-    method: 'delete',
-    response: ({ url }) => {
-      const id = Number(url.split('/').pop())
-      quickQuestions = quickQuestions.filter(q => q.id !== id)
-      return success(null)
-    }
-  },
-  {
-    url: '/api/quick-questions/batch-sort',
-    method: 'put',
-    response: ({ body }) => {
-      body.items.forEach(item => {
-        const question = quickQuestions.find(q => q.id === item.id)
-        if (question) question.sortOrder = item.sortOrder
-      })
       return success(null)
     }
   },

@@ -27,12 +27,6 @@ const routes = [
         meta: { title: '分类管理', menuKey: 'categories' }
       },
       {
-        path: '/quick-questions',
-        name: 'QuickQuestions',
-        component: () => import('./views/QuickQuestionConfig.vue'),
-        meta: { title: '快捷问题配置', menuKey: 'quick-questions' }
-      },
-      {
         path: '/feedback',
         name: 'Feedback',
         component: () => import('./views/FeedbackRecords.vue'),

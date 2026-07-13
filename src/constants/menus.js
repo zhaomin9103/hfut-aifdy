@@ -13,7 +13,6 @@
 export const MENU_ITEMS = [
   { key: 'agents', title: '智能体管理', path: '/agents', icon: 'Cpu' },
   { key: 'categories', title: '分类管理', path: '/categories', icon: 'Grid' },
-  { key: 'quick-questions', title: '快捷问题配置', path: '/quick-questions', icon: 'ChatDotRound' },
   { key: 'feedback', title: '用户反馈', path: '/feedback', icon: 'ChatLineSquare' },
   { key: 'psychological-warnings', title: '心理风险预警', path: '/psychological-warnings', icon: 'Warning' },
   { key: 'risk-interception', title: '风险拦截记录', path: '/risk-interception', icon: 'Document' },

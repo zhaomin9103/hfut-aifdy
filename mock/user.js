@@ -14,7 +14,7 @@ const DEFAULT_PASSWORD = 'hfut123456'
 
 // 全部菜单 key（与 src/constants/menus.js 保持一致；mock 侧独立维护一份常量避免跨 src 引用）
 const ALL_MENU_KEYS = [
-  'agents', 'categories', 'quick-questions', 'feedback',
+  'agents', 'categories', 'feedback',
   'psychological-warnings', 'risk-interception', 'user-management'
 ]
 
@@ -23,7 +23,7 @@ const ALL_MENU_KEYS = [
 // menuKeys：普通用户可访问的菜单 key 列表；admin 拥有全部权限，其 menuKeys 仅作占位（不参与判断）
 let users = [
   { id: 1, username: 'admin', name: '系统管理员', employeeId: '', isAdmin: true, password: 'admin123', menuKeys: [...ALL_MENU_KEYS], createdAt: '2026-01-01 00:00:00' },
-  { id: 2, username: 'wangmin', name: '王敏', employeeId: 'T2018001', isAdmin: false, password: DEFAULT_PASSWORD, menuKeys: ['agents', 'categories', 'quick-questions'], createdAt: '2026-03-12 09:20:00' },
+  { id: 2, username: 'wangmin', name: '王敏', employeeId: 'T2018001', isAdmin: false, password: DEFAULT_PASSWORD, menuKeys: ['agents', 'categories'], createdAt: '2026-03-12 09:20:00' },
   { id: 3, username: 'liguoqiang', name: '李国强', employeeId: 'T2016045', isAdmin: false, password: DEFAULT_PASSWORD, menuKeys: ['feedback', 'psychological-warnings'], createdAt: '2026-03-15 14:05:00' },
   { id: 4, username: 'sunli', name: '孙丽', employeeId: 'T2019132', isAdmin: false, password: DEFAULT_PASSWORD, menuKeys: [...ALL_MENU_KEYS], createdAt: '2026-04-02 10:30:00' },
   { id: 5, username: 'wujun', name: '吴军', employeeId: '', isAdmin: false, password: DEFAULT_PASSWORD, menuKeys: ['risk-interception'], createdAt: '2026-04-20 16:45:00' }
