@@ -18,46 +18,33 @@
     <div v-else-if="statsData" class="data-sections">
 
       <!-- 1. 拦截概览 -->
-      <div class="section-card">
+      <div class="section-card overview-section">
         <div class="section-title">拦截概览</div>
 
-        <!-- 统计卡片网格 -->
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-label">总请求数</div>
-            <div class="stat-value">{{ statsData.overview.totalRequests.toLocaleString() }}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">拦截数</div>
-            <div class="stat-value danger">{{ statsData.overview.blockedCount.toLocaleString() }}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">拦截率</div>
-            <div class="stat-value warning">{{ statsData.overview.blockRate }}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">输出/输入占比</div>
-            <div class="stat-value">
-              <span class="ratio-item">
-                输出 {{ getOutputInputRatio().outputPercent }}%
-              </span>
-              <span class="ratio-divider">/</span>
-              <span class="ratio-item">
-                输入 {{ getOutputInputRatio().inputPercent }}%
-              </span>
+        <!-- 概览网格：左侧统计列表 + 右侧饼图 -->
+        <div class="overview-grid">
+          <!-- 左侧统计列表 -->
+          <div class="stats-list">
+            <div class="stat-item stat-item-safe">
+              <span class="stat-item-label">总请求数</span>
+              <span class="stat-item-value">{{ statsData.overview.totalRequests.toLocaleString() }}</span>
+            </div>
+
+            <div class="stat-item stat-item-unsafe">
+              <span class="stat-item-label">拦截数</span>
+              <span class="stat-item-value danger">{{ statsData.overview.blockedCount.toLocaleString() }}</span>
+            </div>
+
+            <div class="stat-item stat-item-controversial">
+              <span class="stat-item-label">拦截率</span>
+              <span class="stat-item-value warning">{{ statsData.overview.blockRate }}</span>
             </div>
           </div>
-        </div>
 
-        <!-- 饼图 -->
-        <div class="pie-charts-grid">
+          <!-- 右侧安全等级分布饼图 -->
           <div class="chart-card">
-            <div class="chart-title">输入/输出拦截分布</div>
-            <v-chart :option="inputOutputPieOption" :autoresize="true" style="height: 300px" />
-          </div>
-          <div class="chart-card">
-            <div class="chart-title">三级分布</div>
-            <v-chart :option="levelPieOption" :autoresize="true" style="height: 300px" />
+            <div class="chart-title">安全等级分布</div>
+            <v-chart :option="levelPieOption" :autoresize="true" style="flex: 1; min-height: 0" />
           </div>
         </div>
       </div>
@@ -154,54 +141,6 @@ async function loadData() {
   }
 }
 
-// 计算输出/输入占比
-function getOutputInputRatio() {
-  if (!statsData.value) return { outputPercent: 0, inputPercent: 0 }
-
-  const { outputBlockCount, inputBlockCount } = statsData.value.overview
-  const total = outputBlockCount + inputBlockCount
-
-  if (total === 0) return { outputPercent: 0, inputPercent: 0 }
-
-  return {
-    outputPercent: Math.round((outputBlockCount / total) * 100),
-    inputPercent: Math.round((inputBlockCount / total) * 100)
-  }
-}
-
-// 输入/输出饼图配置
-const inputOutputPieOption = computed(() => {
-  if (!statsData.value) return {}
-
-  const { inputBlockCount, outputBlockCount } = statsData.value.overview
-
-  return {
-    tooltip: {
-      trigger: 'item',
-      formatter: '{b}: {c} ({d}%)'
-    },
-    legend: {
-      bottom: '5%',
-      left: 'center'
-    },
-    series: [
-      {
-        type: 'pie',
-        radius: ['40%', '70%'],
-        avoidLabelOverlap: false,
-        label: { show: false },
-        emphasis: {
-          label: { show: true, fontSize: 16, fontWeight: 'bold' }
-        },
-        data: [
-          { value: inputBlockCount, name: '输入拦截', itemStyle: { color: '#3748FF' } },
-          { value: outputBlockCount, name: '输出拦截', itemStyle: { color: '#5A67FF' } }
-        ]
-      }
-    ]
-  }
-})
-
 // 三级分布饼图配置
 const levelPieOption = computed(() => {
   if (!statsData.value) return {}
@@ -214,22 +153,28 @@ const levelPieOption = computed(() => {
       formatter: '{b}: {c} ({d}%)'
     },
     legend: {
-      bottom: '5%',
-      left: 'center'
+      orient: 'vertical',
+      right: '10%',
+      top: 'center',
+      itemGap: 16,
+      textStyle: {
+        fontSize: 12
+      }
     },
     series: [
       {
         type: 'pie',
-        radius: ['40%', '70%'],
+        radius: ['45%', '70%'],
+        center: ['35%', '50%'],
         avoidLabelOverlap: false,
         label: { show: false },
         emphasis: {
-          label: { show: true, fontSize: 16, fontWeight: 'bold' }
+          label: { show: true, fontSize: 14, fontWeight: 'bold' }
         },
         data: [
-          { value: safeCount, name: '安全', itemStyle: { color: '#11A36B' } },
-          { value: unsafeCount, name: '不安全', itemStyle: { color: '#E5484D' } },
-          { value: controversialCount, name: '争议', itemStyle: { color: '#E0901B' } }
+          { value: safeCount, name: '安全', itemStyle: { color: '#52C41A' } },
+          { value: unsafeCount, name: '不安全', itemStyle: { color: '#FF4D4F' } },
+          { value: controversialCount, name: '争议', itemStyle: { color: '#FAAD14' } }
         ]
       }
     ]
@@ -426,11 +371,68 @@ onMounted(() => {
   margin-bottom: 20px;
 }
 
-/* 统计卡片网格 */
+/* 拦截概览区域高度限制 */
+.overview-section {
+  height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 拦截概览网格布局 */
+.overview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  flex: 1;
+  min-height: 0; /* 允许子元素正确收缩 */
+}
+
+/* 左侧统计列表 */
+.stats-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  padding: 0 24px 24px 24px; /* 左侧24px间距，底部预留24px间距 */
+}
+
+/* 统计项：标题在左，数值在右，带背景卡片 */
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 56px;
+  padding: 0 20px;
+  border-radius: var(--r-md);
+  background: #F6F7FB;
+}
+
+.stat-item-label {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink-600);
+}
+
+.stat-item-value {
+  font-size: 28px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--ink-800);
+}
+
+/* 左侧统计卡片列 - 已废弃 */
+.stats-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 统计卡片网格 - 已废弃，保留用于其他可能的用途 */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
+  margin-bottom: 24px;
 }
 
 .stat-card {
@@ -462,13 +464,9 @@ onMounted(() => {
   color: var(--warn);
 }
 
-.ratio-item {
-  font-size: 18px;
-}
-
-.ratio-divider {
-  margin: 0 8px;
-  color: var(--ink-300);
+/* 单个图表容器 */
+.single-chart {
+  margin-top: 24px;
 }
 
 /* 饼图网格 */
@@ -483,15 +481,19 @@ onMounted(() => {
   background: var(--canvas);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  padding: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* 允许子元素正确收缩 */
 }
 
 .chart-title {
   font-size: 14px;
   font-weight: 600;
   color: var(--ink-700);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   text-align: center;
+  flex-shrink: 0;
 }
 
 /* TOP 10 表格 */
@@ -513,6 +515,23 @@ onMounted(() => {
 
 /* 响应式 */
 @media (max-width: 768px) {
+  .overview-section {
+    height: auto;
+  }
+
+  .overview-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .stats-list {
+    padding: 0;
+  }
+
+  .stat-item-value {
+    font-size: 24px;
+  }
+
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }

@@ -51,8 +51,6 @@ export default [
             totalRequests: Mock.Random.integer(8000, 12000),
             blockedCount: Mock.Random.integer(1000, 1500),
             blockRate: '12.5%',
-            inputBlockCount: Mock.Random.integer(400, 600),
-            outputBlockCount: Mock.Random.integer(600, 900),
             safeCount: Mock.Random.integer(4000, 5000),
             unsafeCount: Mock.Random.integer(3000, 4000),
             controversialCount: Mock.Random.integer(800, 1200)
